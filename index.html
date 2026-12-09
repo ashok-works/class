@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hall Checker 09/12/2026</title>
+<style>
+:root{--navy:#16206e;--gold:#ffd600;--bg:#eef2fb}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:#1b1f3b}
+header{background:linear-gradient(160deg,#16206e,#241a7a);color:#fff;text-align:center;padding:16px 12px 18px}
+h1{font-size:14px;margin:0 0 6px;letter-spacing:.4px}.t2{color:var(--gold);font-size:14px;margin-bottom:10px}
+.pill{display:inline-block;background:#fff;color:var(--navy);font-weight:700;border-radius:99px;padding:6px 18px;margin-bottom:10px}
+.sbox{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:8px 10px;max-width:380px;margin:0 auto}
+.sbox b{display:block;color:var(--gold)}.sbox span{font-size:20px;font-variant-numeric:tabular-nums;font-weight:700}
+main{max-width:480px;margin:0 auto;padding:14px}
+.search{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px #16206e22}
+label{font-weight:700;color:var(--navy);display:block;margin-bottom:8px}
+input{width:100%;font-size:26px;text-align:center;letter-spacing:3px;padding:12px;border:2px solid var(--navy);border-radius:10px}
+.btns{display:flex;gap:10px;margin-top:10px}button{flex:1;font-size:17px;font-weight:700;padding:12px;border-radius:10px;border:0;cursor:pointer}
+#sub{background:var(--navy);color:#fff}#clr{background:#e3e7f6;color:var(--navy)}
+.msg{color:#c62828;text-align:center;font-weight:700;margin-top:8px;min-height:0}
+.card{background:#e8f8ec;border:2px solid #2e9e55;border-radius:14px;padding:12px;margin-top:14px}
+.card.nf{background:#fdeaea;border-color:#d32f2f;text-align:center;color:#8e1b1b}
+.tag{display:inline-block;background:#2e9e55;color:#fff;font-weight:700;border-radius:8px;padding:3px 10px;margin-bottom:10px;font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border-radius:14px;padding:12px 4px;text-align:center;color:#fff;position:relative;overflow:hidden;white-space:nowrap;animation:pop .5s cubic-bezier(.2,1.4,.4,1) both,glow 2.4s ease-in-out infinite}
+.tile small{display:block;font-size:12px;letter-spacing:1.5px;opacity:.9}.tile big{display:block;font-size:clamp(28px,10vw,42px);font-weight:800;line-height:1.15}
+.room{background:linear-gradient(135deg,#16206e,#3a3fc4);--g:#3a3fc4}.seat{background:linear-gradient(135deg,#ff9800,#ffc400);color:#2b1c00;--g:#ffb300}
+.tile:after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,#ffffff77,transparent);transform:skewX(-20deg);animation:shine 3.2s infinite}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes glow{50%{box-shadow:0 0 18px 4px var(--g)}}@keyframes shine{0%{left:-60%}60%,100%{left:130%}}
+@media(prefers-reduced-motion:reduce){.tile,.tile:after{animation:none}}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.row.one{grid-template-columns:1fr}
+.f{background:#fff;border-radius:10px;padding:8px 10px}.f small{color:#667;font-size:12px;display:block}.f b{font-size:16px;word-break:break-word}
+.cd{margin-top:10px;border:2px dashed #2e9e55;border-radius:10px;padding:8px;text-align:center;font-weight:700;color:#14532d}
+.ok{text-align:center;margin-top:8px;font-weight:700;color:var(--navy)}
+</style></head><body>
+<header><h1>DHARMAMURTHI RAO BAHADUR CALAVALA CUNNAN CHETTY'S HINDU COLLEGE</h1><div class="t2">Semester Examination – November 2026</div>
+<div class="pill">09/12/2026</div><div class="sbox" id="hb"></div></header>
+<main><div class="search"><label for="q">Enter your register number</label>
+<input id="q" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" placeholder="_ _ _ _ _ _ _ _ _">
+<div class="btns"><button id="sub">Submit</button><button id="clr">Clear</button></div><div class="msg" id="m"></div></div>
+<div id="out"></div></main>
+<script>
+var D=[{"r": "112501091", "n": "ADHITHIYAN C", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 1, "ses": "AN"}, {"r": "112501092", "n": "AJAY K", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 2, "ses": "AN"}, {"r": "112501094", "n": "JAYAPRATHAP S", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 3, "ses": "AN"}, {"r": "112501095", "n": "JOHN SAMBATH S", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 4, "ses": "AN"}, {"r": "112501099", "n": "NAGARAJ V", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 5, "ses": "AN"}, {"r": "112501100", "n": "PREMKUMAR M", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 6, "ses": "AN"}, {"r": "112501104", "n": "SABABATHI M", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 7, "ses": "AN"}, {"r": "112501106", "n": "SARVESH R", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 8, "ses": "AN"}, {"r": "112501107", "n": "SILAMBARASAN V", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 9, "ses": "AN"}, {"r": "112501109", "n": "SUDHISH RAJ D", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 10, "ses": "AN"}, {"r": "112501111", "n": "SURYA NARAYANAN E", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 11, "ses": "AN"}, {"r": "112501112", "n": "TAMILARASAN P", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 12, "ses": "AN"}, {"r": "112501113", "n": "UDHAYA KUMAR M", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 13, "ses": "AN"}, {"r": "112501128", "n": "JANSI RANI V", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 14, "ses": "AN"}, {"r": "112501151", "n": "PREETHI P", "s": "B.A. · Geography of India", "d": "B.A.", "sub": "Geography of India", "room": "CB-10", "seat": 15, "ses": "AN"}, {"r": "112501030", "n": "DEVA KUMAR V", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 16, "ses": "AN"}, {"r": "112501033", "n": "MADHAVAN V", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 17, "ses": "AN"}, {"r": "112501036", "n": "VASANTH KUMAR S", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 18, "ses": "AN"}, {"r": "112501062", "n": "MADHUMITHA S", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 19, "ses": "AN"}, {"r": "112501076", "n": "SHANMUGAPRIYA E", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 20, "ses": "AN"}, {"r": "112501079", "n": "SHUMAILA PARVEEN M", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 21, "ses": "AN"}, {"r": "112501081", "n": "SUWETHA V", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 22, "ses": "AN"}, {"r": "112501083", "n": "SWETHA S", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 23, "ses": "AN"}, {"r": "112501090", "n": "RUBIKA D", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 24, "ses": "AN"}, {"r": "112401176", "n": "JANANI B", "s": "B.A. · Social History of England - II", "d": "B.A.", "sub": "Social History of England - II", "room": "CB-10", "seat": 25, "ses": "AN"}, {"r": "112501156", "n": "ANISHKUMAR M", "s": "B.A. · Tamizhyarin Mellanmai Chindanaigal", "d": "B.A.", "sub": "Tamizhyarin Mellanmai Chindanaigal", "room": "CB-10", "seat": 26, "ses": "AN"}, {"r": "112501161", "n": "DINESH KUMAR M", "s": "B.A. · Tamizhyarin Mellanmai Chindanaigal", "d": "B.A.", "sub": "Tamizhyarin Mellanmai Chindanaigal", "room": "CB-10", "seat": 27, "ses": "AN"}, {"r": "112501185", "n": "NITHYA SRI A", "s": "B.A. · Tamizhyarin Mellanmai Chindanaigal", "d": "B.A.", "sub": "Tamizhyarin Mellanmai Chindanaigal", "room": "CB-10", "seat": 28, "ses": "AN"}, {"r": "222400993", "n": "RITHICK GANTH F", "s": "B.Sc. · Physics - II", "d": "B.Sc.", "sub": "Physics - II", "room": "CB-10", "seat": 29, "ses": "AN"}, {"r": "222201113", "n": "ROHIT S", "s": "B.Sc. · Physics - II", "d": "B.Sc.", "sub": "Physics - II", "room": "CB-10", "seat": 30, "ses": "AN"}, {"r": "112501152", "n": "BALARAJU CH", "s": "B.A. · Tamil Literature", "d": "B.A.", "sub": "Tamil Literature", "room": "CB-10", "seat": 31, "ses": "AN"}, {"r": "112500968", "n": "MONISH S", "s": "B.A. · History of Economic Thought", "d": "B.A.", "sub": "History of Economic Thought", "room": "CB-10", "seat": 32, "ses": "AN"}, {"r": "112501000", "n": "NARMADHA K", "s": "B.A. · History of Economic Thought", "d": "B.A.", "sub": "History of Economic Thought", "room": "CB-10", "seat": 33, "ses": "AN"}];
+var SES={FN:{tag:"F.N (10 A.M to 1 P.M)",head:"F.N, 10 A.M to 1 P.M",s:"10:00",e:"13:00"},AN:{tag:"A.N (2 P.M to 5 P.M)",head:"A.N, 2 P.M to 5 P.M",s:"14:00",e:"17:00"}};
+var DAY="2026-12-09",SW="11:00";
+function T(h){return Date.parse(DAY+"T"+h+":00+05:30")}
+var off=0,p=new URLSearchParams(location.search).get("now");if(p)off=Date.parse(p.replace(" ","+"))-Date.now();
+function now(){return Date.now()+off}
+function pad(n){return String(n).padStart(2,"0")}
+function hms(ms){var s=Math.floor(ms/1e3),d=Math.floor(s/86400);s%=86400;return (d?d+"d ":"")+pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60)}
+function stat(k,lbl){var c=SES[k],n=now();if(n<T(c.s))return lbl+" "+hms(T(c.s)-n);if(n<T(c.e))return"Exam in progress";return"Exam over"}
+function hdr(){var k=now()<T(SW)?"FN":"AN",c=SES[k],n=now(),v;
+ if(n>=T(SES.AN.e))v="Exam over";else if(n>=T(c.s))v="In progress";else v="Starts in "+hms(T(c.s)-n);
+ document.getElementById("hb").innerHTML="<b>"+(n>=T(SES.AN.e)?"A.N, 2 P.M to 5 P.M":c.head)+"</b><span>"+v+"</span>"}
+var cards=[];
+function show(v){var o=document.getElementById("out"),m=document.getElementById("m");m.textContent="";cards=[];
+ if(v.length<9){m.textContent="Enter 9 digits";return}
+ var r=D.filter(function(x){return x.r===v}).sort(function(a,b){return a.ses<b.ses?-1:1});
+ if(!r.length){o.innerHTML='<div class="card nf"><h2>Not found</h2><p>Please check your register number or contact the exam office.</p></div>';return}
+ o.innerHTML=r.map(function(x,i){cards.push(x.ses);return'<div class="card"><span class="tag">'+SES[x.ses].tag+'</span><div class="tiles"><div class="tile room"><small>ROOM NUMBER</small><big>'+x.room+'</big></div><div class="tile seat"><small>SEAT NUMBER</small><big>'+x.seat+'</big></div></div>'+
+ '<div class="row"><div class="f"><small>Register Number</small><b>'+x.r+'</b></div><div class="f"><small>Name</small><b>'+x.n+'</b></div></div><div class="row one"><div class="f"><small>Subject</small><b>'+x.s+'</b></div></div><div class="cd" data-i="'+i+'"></div><div class="ok">All the best for your exam!</div></div>'}).join("");tick()}
+function tick(){hdr();document.querySelectorAll(".cd").forEach(function(e){e.textContent=stat(cards[e.dataset.i],"Exam starts in")})}
+var q=document.getElementById("q");
+q.addEventListener("input",function(){q.value=q.value.replace(/\D/g,"").slice(0,9);if(q.value.length===9)show(q.value);else{document.getElementById("out").innerHTML="";document.getElementById("m").textContent=""}});
+q.addEventListener("keydown",function(e){if(e.key==="Enter")show(q.value)});
+document.getElementById("sub").onclick=function(){show(q.value)};
+document.getElementById("clr").onclick=function(){q.value="";document.getElementById("out").innerHTML="";document.getElementById("m").textContent="";q.focus()};
+tick();setInterval(tick,1000);
+</script></body></html>
