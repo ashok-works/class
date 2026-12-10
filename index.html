@@ -79,6 +79,7 @@ td.p{color:var(--ok);font-weight:900;text-shadow:0 0 10px var(--ok)}td.a{color:v
 .link{text-align:center;margin:6px 0 16px}.link a{color:var(--mut)}
 .conf{position:fixed;width:10px;height:14px;z-index:50;pointer-events:none;animation:fall 1.8s ease-out forwards}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(900deg);opacity:0}}
+button.ab{width:auto;margin:0;padding:4px 14px;background:transparent;border:1px solid var(--bad);color:var(--bad);box-shadow:none}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -139,6 +140,9 @@ td.p{color:var(--ok);font-weight:900;text-shadow:0 0 10px var(--ok)}td.a{color:v
  <input type="date" id="tdate">
  <h2 class="sec" style="border-top:0;padding-top:0;margin-top:6px">Students</h2>
  <div class="stats" id="tstats"></div>
+ <div class="mut">Forgot to mark? Tap the red <b>A</b> to mark that student present.</div>
+ <div class="mut" id="tmsg"></div>
+ <div class="row" id="live" style="display:block;margin:0 0 12px"></div>
  <div class="tbl"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
  <h2 class="sec">Staff</h2>
  <div class="stats" id="sstats"></div>
@@ -256,7 +260,7 @@ async function refreshDay(force){
 const mineDone=n=>mine.indexOf(n)>=0;
 
 function tick(){$("clock").textContent=fmt(ist().min)+" IST"}
-setInterval(()=>{tick();if(me)draw();if(staffMe&&!$("teacher").hidden){drawS();if(SYNC_URL)refreshDay()}},15000);tick();
+setInterval(()=>{tick();if(me)draw();if(staffMe&&!$("teacher").hidden){drawS();liveCount($("tdate").value||ist().date);if(SYNC_URL)refreshDay()}},15000);tick();
 
 function periodRows(isDone){
  const t=ist(),c=cur();let h="";
@@ -392,8 +396,24 @@ function byStaff(d){const m={};loadS().filter(r=>r.date===d).forEach(r=>{(m[r.ro
 
 const latest=h=>{const k=Object.keys(h);return k.length?h[k[k.length-1]].photo||"":""};
 
+const started=p=>{const t=ist(),d=$("tdate").value||t.date;return d<t.date||(d===t.date&&t.min>=p.s)};
+async function teacherMark(id,nm,hour){
+ const d=$("tdate").value||ist().date,m=$("tmsg");
+ if(!confirm("Mark "+nm+" ("+id+") PRESENT for Hour "+hour+" on "+d.split("-").reverse().join("-")+"?"))return;
+ if(SYNC_URL){
+  m.textContent="Saving\u2026";
+  try{await api({action:"manual",pin:staffPin,roll:id,date:d,hour:hour})}catch(e){m.textContent=e.message;return}
+  await refreshDay(true);
+ }else{
+  const a=load();
+  if(!a.some(x=>x.roll===id&&x.date===d&&x.hour===hour))a.push({roll:id,name:nm,date:d,hour:hour,time:"Teacher",photo:""});
+  save(a);showT();
+ }
+ m.textContent=nm+" marked present for Hour "+hour+" \u2713";
+}
+
 function fillTable(headId,bodyId,list,m,photoMap,isStaff){
- $(headId).innerHTML="<tr><th>ID</th><th>Name</th>"+PERIODS.map(p=>"<th>H"+p.n+"</th>").join("")+"</tr>";
+ $(headId).innerHTML="<tr><th>ID</th><th>Name</th>"+PERIODS.map(p=>"<th>H"+p.n+'<div class="pc">'+list.filter(([id])=>(m[id]||{})[p.n]).length+"/"+list.length+"</div></th>").join("")+"</tr>";
  const tb=$(bodyId);tb.textContent="";let pr=0;
  list.forEach(([id,nm])=>{
   const h=m[id]||{};if(Object.keys(h).length)pr++;
@@ -404,11 +424,23 @@ function fillTable(headId,bodyId,list,m,photoMap,isStaff){
   if(src){const im=document.createElement("img");im.className="th"+(isStaff?" st":"");im.src=src;im.alt="";td.appendChild(im)}
   td.appendChild(document.createTextNode(nm));tr.appendChild(td);
   PERIODS.forEach(p=>{const td=document.createElement("td"),r=h[p.n];
-   if(r){td.className="p";if(r.photo){const i=document.createElement("img");i.className="live-th";i.src=r.photo;i.alt="";td.appendChild(i)}const d2=document.createElement("div");d2.className="pc";d2.textContent=r.time;td.appendChild(d2)}else{td.className="a";td.textContent="A"}
+   if(r){td.className="p";if(r.photo){const i=document.createElement("img");i.className="live-th";i.src=r.photo;i.alt="";td.appendChild(i)}const d2=document.createElement("div");d2.className="pc";d2.textContent=r.time;td.appendChild(d2)}else{td.className="a";
+    if(!isStaff&&started(p)){const b=document.createElement("button");b.className="ab";b.textContent="A";b.title="Mark present";b.onclick=()=>teacherMark(id,nm,p.n);td.appendChild(b)}else td.textContent="A"}
    tr.appendChild(td)});
   tb.appendChild(tr);
  });
  return pr;
+}
+// who has marked in the current (or last started) hour, today only
+function liveCount(d){
+ const box=$("live"),t=ist(),p=PERIODS.filter(p=>t.min>=p.s).pop();
+ box.hidden=d!==t.date||!p;
+ if(box.hidden)return;
+ const m=byStudent(d),no=LIST.filter(([id])=>!(m[id]||{})[p.n]);
+ box.textContent="";
+ const a=document.createElement("b");a.textContent="Hour "+p.n+": "+(LIST.length-no.length)+" / "+LIST.length+" marked";
+ const b=document.createElement("div");b.className="mut";b.textContent=no.length?"Not marked: "+no.map(x=>x[1]).join(", "):"All students marked \u2713";
+ box.append(a,b);
 }
 function showT(){
  const d=$("tdate").value||ist().date;
@@ -416,6 +448,7 @@ function showT(){
  $("tstats").innerHTML="<div><b>"+pr+"</b>Present</div><div><b>"+(LIST.length-pr)+"</b>Absent</div><div><b>"+LIST.length+"</b>Total</div>";
  const sp=fillTable("sth","stb",STAFF_LIST,byStaff(d),{},true);
  $("sstats").innerHTML="<div><b>"+sp+"</b>Present</div><div><b>"+(STAFF_LIST.length-sp)+"</b>Absent</div><div><b>"+STAFF_LIST.length+"</b>Total</div>";
+ liveCount(d);
  document.querySelectorAll("#tstats b,#sstats b").forEach(countUp);
 }
 
