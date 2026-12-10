@@ -151,7 +151,9 @@ td.p{color:var(--ok);font-weight:900;text-shadow:0 0 10px var(--ok)}td.a{color:v
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>
-const PIN="0110";
+// >>> PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BETWEEN THE QUOTES <<<
+const SYNC_URL="";
+const PIN="0110"; // used only while SYNC_URL is empty; with sync, the PIN is checked in the Google script
 const PERIODS=[{n:1,s:660,e:715},{n:2,s:720,e:775},{n:3,s:780,e:835},{n:4,s:880,e:935},{n:5,s:940,e:990}];
 const LUNCH={s:840,e:880};
 const LIST=[["24CA104","GOUTHAMAN S"],["24CA112","J NITHESH"],["24CA114","M ROGAN"],["23CA101","AKSHAY S"],["24CA122","P VISHAL"],["24CA134","R GAYATHRI"],["24CA135","S HARINI"],["24CA140","S KEERTHANA"],["24CA141","S MADHUMITHA"],["24CA149","H SRINKEE SHAW"],["24CA151","SUVALAKSHMI D"],["24CA153","P SWETHA"]];
@@ -163,6 +165,36 @@ const SROLE=Object.fromEntries(STAFF_LIST.map(x=>[x[0],x[2]]));
 // >>> PASTE YOUR EXISTING "const PHOTOS={...};" LINE HERE (replace the line below) <<<
 const PHOTOS={};
 const NAME=Object.fromEntries(LIST);
+// ---- face match: live photo vs the student's registered photo ----
+// Registered photo = PHOTOS[ID] if present, otherwise the file photos/ID.jpg next to this page.
+const MATCH_LIMIT=0.5; // lower = stricter (0.45 strict, 0.55 lenient)
+const FACE_LIB="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/";
+let faceReady=null;
+function loadFace(){
+ if(!faceReady)faceReady=new Promise((ok,no)=>{const e=document.createElement("script");e.src=FACE_LIB+"dist/face-api.js";e.onload=ok;e.onerror=()=>{e.remove();no()};document.head.appendChild(e)})
+  .then(()=>Promise.all([faceapi.nets.tinyFaceDetector,faceapi.nets.faceLandmark68Net,faceapi.nets.faceRecognitionNet].map(n=>n.loadFromUri(FACE_LIB+"model"))))
+  .catch(()=>{faceReady=null;throw new Error("Could not load face check. Check the internet and tap Capture again.")});
+ return faceReady;
+}
+// try several detector sizes: close-up (passport style) faces need the smaller ones
+async function faces(img){
+ for(const size of [416,320,224,160]){
+  const r=await faceapi.detectAllFaces(img,new faceapi.TinyFaceDetectorOptions({inputSize:size,scoreThreshold:.4})).withFaceLandmarks().withFaceDescriptors();
+  if(r.length)return r;
+ }
+ return [];
+}
+async function checkFace(id,frame){
+ await loadFace();
+ const ref=new Image();ref.crossOrigin="anonymous";ref.src=PHOTOS[id]||"photos/"+id+".jpg";
+ try{await ref.decode()}catch(e){throw new Error("No registered photo for "+id+". Ask staff to add it.")}
+ const r=await faces(ref);
+ if(r.length!==1)throw new Error("Registered photo for "+id+" must show one clear face. Ask staff to replace it.");
+ const l=await faces(frame);
+ if(!l.length)throw new Error("No face found. Face the camera in good light and try again.");
+ if(l.length>1)throw new Error("More than one face. Only you should be in the photo.");
+ if(faceapi.euclideanDistance(r[0].descriptor,l[0].descriptor)>MATCH_LIMIT)throw new Error("\u2717 Face does not match "+id+". Attendance NOT marked.");
+}
 const $=id=>document.getElementById(id);
 let me=null,mem=[],smem=[],mePhoto=null,sStream=null,staffMe=null,mode="student";
 function stamp(){const t=ist();return t.date.split("-").reverse().join("-")+" "+fmt(t.min)}
@@ -174,17 +206,44 @@ function ist(){
 const fmt=m=>{const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return((h+11)%12+1)+":"+mm+(h<12?" AM":" PM")};
 const cur=()=>PERIODS.find(p=>{const t=ist().min;return t>=p.s&&t<p.e});
 
-function load(){try{return JSON.parse(localStorage.getItem("bca_att")||"[]")}catch(e){return mem}}
+function load(){if(SYNC_URL)return mem;try{return JSON.parse(localStorage.getItem("bca_att")||"[]")}catch(e){return mem}}
 function save(a){mem=a;try{localStorage.setItem("bca_att",JSON.stringify(a))}catch(e){}}
-const has=(r,d,h)=>load().some(x=>x.roll===r&&x.date===d&&x.hour===h);
+const has=(r,d,h)=>SYNC_URL?mineDone(h):load().some(x=>x.roll===r&&x.date===d&&x.hour===h);
 
 // staff records are stored separately
-function loadS(){try{return JSON.parse(localStorage.getItem("bca_staff_att")||"[]")}catch(e){return smem}}
+function loadS(){if(SYNC_URL)return smem;try{return JSON.parse(localStorage.getItem("bca_staff_att")||"[]")}catch(e){return smem}}
 function saveS(a){smem=a;try{localStorage.setItem("bca_staff_att",JSON.stringify(a))}catch(e){}}
-const hasS=(r,d,h)=>loadS().some(x=>x.roll===r&&x.date===d&&x.hour===h);
+const hasS=(r,d,h)=>SYNC_URL?mineDone(h):loadS().some(x=>x.roll===r&&x.date===d&&x.hour===h);
+
+// ---- shared sync (Google Sheet) ----
+let mine=[],staffPin="",lastDay="";
+async function api(q){
+ let j;
+ try{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(q)});j=await r.json()}
+ catch(e){throw new Error("Cannot reach the server. Check the internet and try again.")}
+ if(!j.ok)throw new Error(j.error);
+ return j;
+}
+async function loadMine(type,roll){mine=(await api({action:"mine",type:type,roll:roll})).hours}
+async function refreshDay(force){
+ if(!SYNC_URL){showT();return true}
+ const d=$("tdate").value||ist().date;
+ try{
+  const j=await api({action:"day",pin:staffPin,date:d});
+  if(d!==($("tdate").value||ist().date))return false;
+  const key=d+JSON.stringify(j.records);
+  if(force||key!==lastDay){
+   lastDay=key;
+   const pick=(type,names)=>j.records.filter(r=>r.type===type).map(r=>Object.assign({name:names[r.roll]},r));
+   mem=pick("student",NAME);smem=pick("staff",SNAME);showT();
+  }
+  return true;
+ }catch(e){$("smsg").textContent=e.message;return false}
+}
+const mineDone=n=>mine.indexOf(n)>=0;
 
 function tick(){$("clock").textContent=fmt(ist().min)+" IST"}
-setInterval(()=>{tick();if(me)draw();if(staffMe&&!$("teacher").hidden)drawS()},15000);tick();
+setInterval(()=>{tick();if(me)draw();if(staffMe&&!$("teacher").hidden){drawS();if(SYNC_URL)refreshDay()}},15000);tick();
 
 function periodRows(isDone){
  const t=ist(),c=cur();let h="";
@@ -223,26 +282,44 @@ async function startCam(){
 $("go").onclick=()=>{
  const r=$("roll").value.trim().toUpperCase().replace(/\s/g,"");
  if(!NAME[r]){$("lerr").textContent="ID number not found.";return}
- mode="student";me=r;mePhoto=null;$("lerr").textContent="";$("login").hidden=true;$("stitle").textContent="Live photo verification";startCam();
+ mode="student";me=r;mePhoto=null;loadFace().catch(()=>{});$("lerr").textContent="";$("login").hidden=true;$("stitle").textContent="Live photo verification";startCam();
 };
-$("scap").onclick=()=>{
+$("scap").onclick=async()=>{
  const v=$("svid");
  if(!v.videoWidth){$("serr").textContent="Camera not ready yet. Wait a second and try again.";return}
  const w=240,h=Math.round(w*v.videoHeight/v.videoWidth),cv=document.createElement("canvas");cv.width=w;cv.height=h;
  const x=cv.getContext("2d");x.translate(w,0);x.scale(-1,1);x.drawImage(v,0,0,w,h);x.setTransform(1,0,0,1,0,0);
  x.fillStyle="rgba(0,0,0,.55)";x.fillRect(0,h-16,w,16);x.fillStyle="#fff";x.font="11px sans-serif";x.fillText(stamp(),4,h-4);
  const photo=cv.toDataURL("image/jpeg",.6);
+ if(mode==="student"){
+  const id=me,stream=sStream,f=document.createElement("canvas");f.width=v.videoWidth;f.height=v.videoHeight;f.getContext("2d").drawImage(v,0,0);
+  $("scap").disabled=true;$("serr").textContent="Checking your face\u2026";
+  try{await checkFace(id,f)}
+  catch(e){if(sStream===stream){$("serr").textContent=e.message;$("scap").disabled=false}return}
+  if(sStream!==stream)return; // Back was tapped during the check
+ }
  stopSCam();$("selfie").hidden=true;
  if(mode==="staff"){markStaff(photo);return}
  mePhoto=photo;$("mark").hidden=false;
- $("who").textContent=NAME[me];$("pp").src=mePhoto;$("dep").textContent=me+" · B.C.A · 3rd Year · Shift 2";$("msg").textContent="";draw();
+ $("who").textContent=NAME[me];$("pp").src=mePhoto;$("dep").textContent=me+" · B.C.A · 3rd Year · Shift 2";$("msg").textContent="";mine=[];draw();
+ const r=me;
+ if(SYNC_URL){try{await loadMine("student",r)}catch(e){$("msg").textContent=e.message;return}if(me!==r)return;draw()}
+ const c=cur();
+ if(c&&!has(r,ist().date,c.n))$("mk").onclick();
+ else $("msg").textContent=c?"Face matched. Already marked for this hour.":"Face matched. No class hour is open right now.";
 };
 $("sback").onclick=()=>{
  stopSCam();$("selfie").hidden=true;
  if(mode==="staff"){$("teacher").hidden=false;drawS();return}
  me=null;mePhoto=null;$("login").hidden=false;$("roll").value="";
 };
-$("mk").onclick=()=>{
+$("mk").onclick=async()=>{
+ if(SYNC_URL){
+  const m=$("msg"),r=me;$("mk").disabled=true;m.textContent="Saving\u2026";
+  try{const j=await api({action:"mark",type:"student",roll:r,photo:mePhoto});if(me!==r)return;mine=j.hours;draw();m.textContent="Attendance marked for hour "+j.hour+" \u2713 Live photo sent to staff.";confetti()}
+  catch(e){if(me===r){draw();m.textContent=e.message}}
+  return;
+ }
  const m=$("msg"),c=cur(),t=ist();
  if(!c){m.textContent="No class hour is open right now.";return}
  if(has(me,t.date,c.n)){m.textContent="Already marked for this hour.";return}
@@ -267,7 +344,13 @@ $("smk").onclick=()=>{
  if(hasS(staffMe,t.date,c.n)){m.textContent="Already marked for this hour.";return}
  mode="staff";m.textContent="";$("teacher").hidden=true;$("stitle").textContent="Staff photo verification";startCam();
 };
-function markStaff(photo){
+async function markStaff(photo){
+ if(SYNC_URL){
+  const m=$("smsg");$("teacher").hidden=false;m.textContent="Saving\u2026";
+  try{const j=await api({action:"mark",type:"staff",roll:staffMe,pin:staffPin,photo:photo});mine=j.hours;drawS();m.textContent="Your attendance is marked for hour "+j.hour+" \u2713";confetti();refreshDay()}
+  catch(e){drawS();m.textContent=e.message}
+  return;
+ }
  const c=cur(),t=ist(),m=$("smsg");
  $("teacher").hidden=false;
  if(!c){m.textContent="That hour just closed. Attendance not marked.";drawS();return}
@@ -278,17 +361,23 @@ function markStaff(photo){
 }
 
 $("tlink").onclick=e=>{e.preventDefault();if($("teacher").hidden)$("tlogin").hidden=!$("tlogin").hidden};
-$("tgo").onclick=()=>{
+$("tgo").onclick=async()=>{
  const id=$("tid").value.trim().toUpperCase().replace(/\s/g,"");
  if(STAFF.indexOf(id)<0){$("terr").textContent="Staff only: Ashok R, Mrs Jayshree, Mrs Deepa.";return}
- if($("pin").value!==PIN){$("terr").textContent="Wrong PIN.";return}
+ if(SYNC_URL){
+  const pin=$("pin").value;$("terr").textContent="Checking\u2026";
+  try{await api({action:"login",pin:pin});await loadMine("staff",id)}catch(e){$("terr").textContent=e.message;return}
+  staffPin=pin;mem=[];smem=[];lastDay="";
+ }else if($("pin").value!==PIN){$("terr").textContent="Wrong PIN.";return}
  staffMe=id;$("smsg").textContent="";
- $("terr").textContent="";$("pin").value="";$("tlogin").hidden=true;$("teacher").hidden=false;$("tdate").value=ist().date;drawS();showT();
+ $("terr").textContent="";$("pin").value="";$("tlogin").hidden=true;$("teacher").hidden=false;$("tdate").value=ist().date;drawS();showT();if(SYNC_URL)refreshDay(true);
 };
-$("tdate").onchange=showT;
+$("tdate").onchange=()=>{if(SYNC_URL){mem=[];smem=[];showT()}refreshDay(true)};
 
 function byStudent(d){const m={};load().filter(r=>r.date===d).forEach(r=>{(m[r.roll]=m[r.roll]||{})[r.hour]=r});return m}
 function byStaff(d){const m={};loadS().filter(r=>r.date===d).forEach(r=>{(m[r.roll]=m[r.roll]||{})[r.hour]=r});return m}
+
+const latest=h=>{const k=Object.keys(h);return k.length?h[k[k.length-1]].photo||"":""};
 
 function fillTable(headId,bodyId,list,m,photoMap,isStaff){
  $(headId).innerHTML="<tr><th>ID</th><th>Name</th>"+PERIODS.map(p=>"<th>H"+p.n+"</th>").join("")+"</tr>";
@@ -298,7 +387,7 @@ function fillTable(headId,bodyId,list,m,photoMap,isStaff){
   const tr=document.createElement("tr");
   let td=document.createElement("td");td.textContent=id;tr.appendChild(td);
   td=document.createElement("td");
-  const src=isStaff?((h[Object.keys(h)[0]]||{}).photo||""):(photoMap[id]||"");
+  const src=(!isStaff&&photoMap[id])||latest(h);
   if(src){const im=document.createElement("img");im.className="th"+(isStaff?" st":"");im.src=src;im.alt="";td.appendChild(im)}
   td.appendChild(document.createTextNode(nm));tr.appendChild(td);
   PERIODS.forEach(p=>{const td=document.createElement("td"),r=h[p.n];
@@ -320,6 +409,7 @@ function showT(){
 $("csv").onclick=async()=>{
  const btn=$("csv"),old=btn.textContent;btn.disabled=true;btn.textContent="Building\u2026";
  try{
+  if(SYNC_URL&&!await refreshDay())return;
   if(typeof ExcelJS==="undefined"){alert("Could not load the Excel library. Check your internet connection and try again.");return}
   const d=$("tdate").value||ist().date,m=byStudent(d),sm=byStaff(d);let pr=0;
   const dispDate=d.split("-").reverse().join("-");
@@ -377,14 +467,17 @@ $("csv").onclick=async()=>{
  }finally{btn.disabled=false;btn.textContent=old}
 };
 
-$("pdf").onclick=()=>{
+ $("pdf").onclick=async()=>{
+ const w=window.open("","_blank");
+ if(!w){alert("Please allow pop-ups to download the report.");return}
+ if(SYNC_URL&&!await refreshDay()){w.close();return}
  const d=$("tdate").value||ist().date,m=byStudent(d),sm=byStaff(d);let pr=0,spr=0;
  const dispDate=d.split("-").reverse().join("-");
  const headCols=PERIODS.map(p=>"<th>Hour "+p.n+'<div class="sub">'+fmt(p.s)+"&ndash;"+fmt(p.e)+"</div></th>").join("");
  const rowsFor=(list,data,photos,isStaff)=>{let cnt=0;const html=list.map(([id,nm],i)=>{
   const h=data[id]||{};const present=Object.keys(h).length;if(present)cnt++;
   const cells=PERIODS.map(p=>{const r=h[p.n];return r?'<td class="p">Present<div class="t">'+r.time+"</div></td>":'<td class="a">Absent</td>'}).join("");
-  const src=isStaff?((h[Object.keys(h)[0]]||{}).photo||""):(photos[id]||"");
+  const src=(!isStaff&&photos[id])||latest(h);
   return "<tr><td>"+(i+1)+"</td><td>"+id+'</td><td class="namecell">'+(src?'<img class="th" src="'+src+'" alt="">':"")+nm+"</td>"+cells+'<td class="status '+(present?"ok":"bad")+'">'+(present?"Present":"Absent")+"</td></tr>";
  }).join("");return{html,cnt}};
  const sRes=rowsFor(LIST,m,PHOTOS,false),tRes=rowsFor(STAFF_LIST,sm,{},true);pr=sRes.cnt;spr=tRes.cnt;
@@ -410,11 +503,11 @@ $("pdf").onclick=()=>{
  '<h2>Students</h2>'+statBox(pr,LIST.length)+table(sRes.html)+
  '<h2>Staff</h2>'+statBox(spr,STAFF_LIST.length)+table(tRes.html)+'</div>'+
  '<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>';
- const w=window.open("","_blank");
- if(!w){alert("Please allow pop-ups to download the report.");return}
  w.document.open();w.document.write(html);w.document.close();
 };
-$("clr").onclick=()=>{const b=$("clr");if(b.dataset.s){save([]);saveS([]);showT();drawS();b.textContent="Clear all records";delete b.dataset.s}else{b.dataset.s=1;b.textContent="Tap again to confirm (students + staff)"}};
+$("clr").onclick=async()=>{const b=$("clr");if(b.dataset.s){if(SYNC_URL){try{await api({action:"clear",pin:staffPin})}catch(e){$("smsg").textContent=e.message;return}mine=[];lastDay=""}save([]);saveS([]);showT();drawS();b.textContent="Clear all records";delete b.dataset.s}else{b.dataset.s=1;b.textContent="Tap again to confirm (students + staff)"}};
+
+if(SYNC_URL)$("markall").hidden=true;
 
 function confetti(){const c=["#7c5cff","#ff3fd0","#22e0ff","#3dffb0","#ffd93d"];for(let i=0;i<60;i++){const e=document.createElement("i");e.className="conf";e.style.cssText="left:"+(30+Math.random()*40)+"vw;top:30vh;background:"+c[i%5]+";--dx:"+((Math.random()-.5)*600)+"px;animation-delay:"+Math.random()*.3+"s";document.body.appendChild(e);setTimeout(()=>e.remove(),2300)}}
 document.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;document.querySelectorAll(".card").forEach(c=>{const r=c.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){c.style.transform="";return}const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform="perspective(900px) rotateY("+x*8+"deg) rotateX("+-y*8+"deg)"})});
